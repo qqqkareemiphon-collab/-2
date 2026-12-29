@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#173b32"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>معرضي</title>
+<style>
+:root{--green:#173b32;--gold:#d9ad59;--bg:#f5f6f2;--card:#fff;--muted:#66736d;--line:#e3e8e2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;color:#17251f;padding-bottom:85px}
+header{background:var(--green);color:white;padding:22px 18px 20px;border-radius:0 0 22px 22px}
+h1{font-size:24px;margin:0 0 5px}header p{margin:0;color:#d9e5de;font-size:13px}
+main{padding:16px;max-width:720px;margin:auto}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:-2px}
+.stat,.panel,.product{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.stat small{color:var(--muted)}.stat strong{display:block;font-size:22px;margin-top:5px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+button{border:0;border-radius:12px;padding:13px 14px;font-size:15px;font-weight:700;cursor:pointer}
+.primary{background:var(--green);color:white}.secondary{background:#e8eee9;color:var(--green)}.danger{background:#fff0ed;color:#a33}
+h2{font-size:18px;margin:20px 2px 10px}
+input{width:100%;padding:13px;border:1px solid var(--line);border-radius:11px;font-size:16px;background:#fff;margin:5px 0 11px}
+label{font-size:13px;color:var(--muted);display:block}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preview{width:100%;max-height:180px;object-fit:contain;background:#f2f4f1;border-radius:12px;margin:5px 0 10px}
+.product{display:flex;gap:12px;margin:9px 0;align-items:center}.product img{width:72px;height:72px;object-fit:cover;border-radius:10px;background:#f2f4f1}
+.product .info{flex:1;min-width:0}.product strong{display:block}.muted{font-size:12px;color:var(--muted);margin-top:4px}.price{font-size:13px;margin-top:5px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 8px calc(9px + env(safe-area-inset-bottom));z-index:3}
+nav button{background:transparent;color:var(--muted);font-size:12px;padding:7px}nav button.active{color:var(--green)}
+.view{display:none}.view.active{display:block}.hidden{display:none!important}
+#scanner{width:100%;border-radius:12px;background:#111;max-height:260px}
+.note{background:#fff8e8;border:1px solid #f0dfb7;color:#72551d;padding:11px;border-radius:12px;font-size:13px;line-height:1.6}
+.row{display:flex;gap:8px;align-items:center}.row button{flex:1}
+</style>
+</head>
+<body>
+<header><h1>معرضي</h1><p>إدارة منتجات المعرض وأسعارها وأرباحها</p></header>
+<main>
+<section id="home" class="view active">
+<div class="stats">
+<div class="stat"><small>عدد المنتجات</small><strong id="count">0</strong></div>
+<div class="stat"><small>إجمالي الربح المتوقع</small><strong id="profit">0.00</strong></div>
+</div>
+<div class="actions"><button class="primary" onclick="show('add')">＋ إضافة منتج</button><button class="secondary" onclick="startScan()">▦ مسح باركود</button></div>
+<div class="note">بياناتك محفوظة على هذا الجهاز فقط. من الإعدادات يمكنك تصدير ومشاركة نسخة احتياطية بسهولة.</div>
+<h2>أحدث المنتجات</h2><div id="recent"></div>
+</section>
+<section id="add" class="view">
+<h2 id="formTitle">إضافة منتج</h2>
+<form id="productForm">
+<input type="hidden" id="editId">
+<label>اسم المنتج</label><input id="name" required placeholder="مثال: طقم كاسات">
+<label>الباركود</label><div class="row"><input id="barcode" placeholder="رقم الباركود"><button type="button" class="secondary" onclick="startScan()">مسح</button></div>
+<label>صورة المنتج</label><input id="photo" type="file" accept="image/*" capture="environment"><img id="preview" class="preview hidden">
+<div class="formgrid">
+<div><label>سعر الشراء</label><input id="buy" type="number" min="0" step="0.01" required placeholder="0.00"></div>
+<div><label>سعر البيع</label><input id="sell" type="number" min="0" step="0.01" required placeholder="0.00"></div>
+</div>
+<div class="panel" style="margin:4px 0 12px">الربح: <strong id="profitPreview">0.00</strong> · هامش الربح: <strong id="marginPreview">0%</strong></div>
+<label>ملاحظات (اختياري)</label><input id="notes" placeholder="لون، مقاس، مكان التخزين...">
+<button class="primary" style="width:100%" type="submit">حفظ المنتج</button>
+</form>
+</section>
+<section id="list" class="view">
+<h2>كل المنتجات</h2><input id="search" placeholder="ابحث بالاسم أو الباركود..." oninput="render()"><div id="products"></div>
+</section>
+<section id="settings" class="view">
+<h2>النسخ الاحتياطي</h2>
+<div class="panel">
+<p style="margin:0 0 12px;line-height:1.6">انقل منتجاتك بين الأجهزة بسهولة. صدّر النسخة من جهاز، ثم استوردها في الجهاز الآخر.</p>
+<button class="primary" style="width:100%;margin-bottom:10px" onclick="backup()">تصدير ومشاركة النسخة</button>
+<p class="muted" style="margin:0 0 14px;font-size:12px">يفتح قائمة المشاركة (واتساب، إير دروب، إيميل...). إن لم تظهر القائمة يُحمَّل الملف مباشرة.</p>
+<label>استيراد نسخة احتياطية</label>
+<input type="file" id="restoreFile" accept="application/json,.json">
+<p class="muted" style="margin:6px 0 0;font-size:12px">اختر ملف النسخة (maardati-backup-....json)</p>
+</div>
+<div class="note" style="margin-top:12px">البيانات محفوظة على هذا الجهاز فقط. صدّر نسخة دوريًا واحفظها في مكان آمن.</div>
+<h2>معلومات</h2><div class="panel">معرضي – نسخة أولية مجانية. لا توجد حسابات أو اشتراكات.</div>
+</section>
+<section id="scan" class="view">
+<h2>مسح الباركود</h2><div class="note">اسمح للمتصفح باستخدام الكاميرا. إذا لم يعمل المسح على جهازك، يمكنك كتابة رقم الباركود يدويًا.</div>
+<video id="scanner" playsinline></video><p id="scanStatus" class="muted">جارٍ تجهيز الكاميرا...</p>
+<button class="secondary" style="width:100%" onclick="stopScan();show('add')">إدخال يدوي / رجوع</button>
+</section>
+</main>
+<nav>
+<button class="active" data-view="home" onclick="show('home')">⌂<br>الرئيسية</button>
+<button data-view="add" onclick="resetForm();show('add')">＋<br>إضافة</button>
+<button data-view="list" onclick="show('list')">▤<br>المنتجات</button>
+<button data-view="settings" onclick="show('settings')">⚙<br>الإعدادات</button>
+</nav>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+const DB='maardati-products-v1';let products=[];let stream=null,reader=null;
+try{products=JSON.parse(localStorage.getItem(DB)||'[]')}catch(e){products=[]}
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(DB,JSON.stringify(products));render()}
+function show(id){stopScan();document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===id));if(id==='list'||id==='home')render();window.scrollTo(0,0)}
+function money(n){return Number(n||0).toLocaleString('ar',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function render(){
+$('count').textContent=products.length;
+$('profit').textContent=money(products.reduce((s,p)=>s+(Number(p.sell)-Number(p.buy)),0));
+let q=($('search')?.value||'').trim().toLowerCase();
+let filtered=products.filter(p=>(p.name+' '+p.barcode).toLowerCase().includes(q));
+const card=p=>`<div class="product">${p.photo?`<img src="${p.photo}">`:'<div style="width:72px;height:72px;background:#eef1ed;border-radius:10px;display:grid;place-items:center">📦</div>'}<div class="info"><strong>${esc(p.name)}</strong><div class="muted">${p.barcode?'باركود: '+esc(p.barcode):'بدون باركود'}</div><div class="price">شراء ${money(p.buy)} · بيع ${money(p.sell)} · ربح <b>${money(p.sell-p.buy)}</b></div></div><button class="secondary" onclick="editProduct('${p.id}')">تعديل</button></div>`;
+$('products').innerHTML=filtered.map(card).join('')||'<p class="muted">لا توجد منتجات بعد.</p>';
+$('recent').innerHTML=products.slice().reverse().slice(0,4).map(card).join('')||'<p class="muted">ابدأ بإضافة أول منتج.</p>';
+}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function updateCalc(){let b=+$('buy').value||0,s=+$('sell').value||0;let pr=s-b;$('profitPreview').textContent=money(pr);$('marginPreview').textContent=(s>0?(pr/s*100):0).toFixed(1)+'%'}
+['buy','sell'].forEach(id=>$(id).addEventListener('input',updateCalc));
+let pendingPhoto='';
+$('photo').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{pendingPhoto=r.result;$('preview').src=pendingPhoto;$('preview').classList.remove('hidden')};r.readAsDataURL(f)});
+function resetForm(){ $('productForm').reset();$('editId').value='';$('formTitle').textContent='إضافة منتج';pendingPhoto='';$('preview').classList.add('hidden');updateCalc()}
+function editProduct(id){let p=products.find(x=>x.id===id);if(!p)return;show('add');$('formTitle').textContent='تعديل منتج';$('editId').value=id;$('name').value=p.name;$('barcode').value=p.barcode||'';$('buy').value=p.buy;$('sell').value=p.sell;$('notes').value=p.notes||'';pendingPhoto=p.photo||'';if(p.photo){$('preview').src=p.photo;$('preview').classList.remove('hidden')}updateCalc()}
+$('productForm').addEventListener('submit',e=>{e.preventDefault();let id=$('editId').value;let old=products.find(p=>p.id===id);let p={id:id||String(Date.now()),name:$('name').value.trim(),barcode:$('barcode').value.trim(),buy:+$('buy').value,sell:+$('sell').value,notes:$('notes').value,photo:pendingPhoto||old?.photo||''};if(old)products=products.map(x=>x.id===id?p:x);else products.push(p);save();resetForm();show('list')});
+async function startScan(){show('scan');$('scanStatus').textContent='جارٍ تشغيل الكاميرا...';try{if(!window.ZXing||!ZXing.BrowserMultiFormatReader){$('scanStatus').textContent='تعذّر تحميل أداة مسح الباركود. تحقق من اتصال الإنترنت ثم أعد المحاولة.';return}reader=new ZXing.BrowserMultiFormatReader();$('scanStatus').textContent='وجّه كاميرا الآيفون نحو الباركود';await reader.decodeFromVideoDevice(undefined,$('scanner'),(result,err,controls)=>{if(result){$('barcode').value=result.getText();if(controls)controls.stop();stopScan();show('add');$('scanStatus').textContent='تم التقاط الباركود بنجاح';}}); }catch(e){$('scanStatus').textContent='تعذّر تشغيل الكاميرا. اسمح باستخدام الكاميرا وافتح التطبيق من رابط HTTPS.'}}
+function stopScan(){if(reader){try{reader.reset()}catch(e){}reader=null}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function backup(){
+  if(products.length===0){alert('لا توجد منتجات لتصديرها بعد.');return}
+  const date=new Date().toISOString().slice(0,10);
+  const filename='maardati-backup-'+date+'.json';
+  const blob=new Blob([JSON.stringify(products)],{type:'application/json'});
+  const file=new File([blob],filename,{type:'application/json'});
+  // محاولة المشاركة المباشرة (تعمل جيدًا على الآيفون)
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({
+      files:[file],
+      title:'نسخة احتياطية – معرضي',
+      text:'نسخة منتجات معرضي ('+products.length+' منتج)'
+    }).then(()=>alert('تم تصدير '+products.length+' منتج بنجاح.')).catch(()=>{
+      // إذا ألغى المستخدم المشاركة، لا نفعل شيئًا
+    });
+  } else {
+    // الطريقة التقليدية: تحميل الملف
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    alert('تم تصدير '+products.length+' منتج.\nالملف: '+filename);
+  }
+}
+$('restoreFile').addEventListener('change',e=>{
+  const f=e.target.files[0];
+  if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const d=JSON.parse(r.result);
+      if(!Array.isArray(d))throw 0;
+      const count=d.length;
+      const msg='الملف يحتوي على '+count+' منتج.\n\nسيتم استبدال كل المنتجات الحالية في هذا الجهاز.\nهل تريد المتابعة؟';
+      if(confirm(msg)){
+        products=d;
+        save();
+        alert('تم استيراد '+count+' منتج بنجاح.');
+        show('home');
+      }
+    }catch(x){
+      alert('ملف النسخة غير صالح أو تالف.');
+    }
+    e.target.value=''; // إعادة تعيين حقل الملف
+  };
+  r.readAsText(f);
+});
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+render();
+</script>
+</body></html>
